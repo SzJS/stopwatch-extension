@@ -1,0 +1,29 @@
+{
+  "manifest_version": 2,
+  "name": "Sidebar Stopwatch",
+  "version": "1.0",
+  "description": "A simple stopwatch in the Firefox sidebar",
+  "permissions": ["storage", "notifications"],
+  "sidebar_action": {
+    "default_title": "Stopwatch",
+    "default_panel": "stopwatch.html",
+    "default_icon": {
+      "16": "icon.svg",
+      "32": "icon.svg"
+    }
+  },
+  "browser_action": {
+    "default_icon": {
+      "16": "icon.svg",
+      "32": "icon.svg"
+    },
+    "default_title": "Stopwatch"
+  },
+  "icons": {
+    "48": "icon.svg",
+    "96": "icon.svg"
+  },
+  "background": {
+    "scripts": ["background.js"]
+  }
+}

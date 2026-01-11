@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Sidebar Stopwatch</title>
+<style>
+html, body {
+  min-width: 60px;
+  height: 100%;
+  margin: 0;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  text-align: center;
+  padding: 0 5px;
+  background: #1c1b22;
+  color: #fbfbfe;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+}
+#wrapper {
+  margin-top: -100px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#time {
+  font-size: 3em;
+  font-weight: bold;
+  margin-bottom: 20px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+#time.editing {
+  cursor: text;
+}
+#timeInput {
+  font-size: inherit;
+  font-weight: inherit;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid #fbfbfe;
+  color: #fbfbfe;
+  text-align: center;
+  width: 5ch;
+  outline: none;
+  padding: 0;
+  margin: 0;
+}
+#controls, #controls2 {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+#controls2 {
+  margin-top: 15px;
+}
+button {
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #00ddff;
+  color: #1c1b22;
+  cursor: pointer;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+button svg {
+  width: 22px;
+  height: 22px;
+  fill: #fbfbfe;
+}
+button:hover {
+  transform: scale(1.1);
+}
+#startBtn {
+  background: #2a2a2e;
+}
+#startBtn:hover {
+  background: #3a3a3e;
+}
+#stopBtn {
+  background: #2a2a2e;
+}
+#stopBtn:hover {
+  background: #3a3a3e;
+}
+#resetBtn {
+  background: #2a2a2e;
+}
+#resetBtn:hover {
+  background: #3a3a3e;
+}
+#pomodoroBtn {
+  background: #2a2a2e;
+}
+#pomodoroBtn:hover {
+  background: #3a3a3e;
+}
+#breakBtn {
+  background: #2a2a2e;
+}
+#breakBtn:hover {
+  background: #3a3a3e;
+}
+#dropdowns {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dropdown {
+  position: relative;
+}
+.dropdown-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  padding: 8px 12px;
+  background: #2a2a2e;
+  border-radius: 6px;
+  font-size: 13px;
+  position: relative;
+  z-index: 2;
+}
+.dropdown-header:hover {
+  background: #3a3a3e;
+}
+.dropdown-toggle {
+  font-size: 10px;
+  transition: transform 0.2s ease;
+}
+.dropdown.expanded .dropdown-toggle {
+  transform: rotate(180deg);
+}
+.dropdown-content {
+  display: none;
+  background: #2a2a2e;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-top: 8px;
+}
+.dropdown.expanded .dropdown-content {
+  display: block;
+}
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.setting-row:last-child {
+  margin-bottom: 0;
+}
+.setting-row label {
+  font-size: 11px;
+}
+.setting-row input {
+  width: 45px;
+  padding: 4px;
+  border: none;
+  border-radius: 4px;
+  background: #1c1b22;
+  color: #fbfbfe;
+  text-align: center;
+  font-size: 12px;
+}
+#historyList {
+  padding: 0;
+}
+.history-item {
+  padding: 8px 12px;
+  border-bottom: 1px solid #3a3a3e;
+  font-size: 11px;
+}
+.history-item:last-child {
+  border-bottom: none;
+}
+.history-item .history-mode {
+  font-weight: bold;
+  text-transform: capitalize;
+}
+.history-item .history-time {
+  color: #aaa;
+  margin-top: 2px;
+}
+.history-item .history-duration {
+  color: #00ddff;
+}
+.history-empty {
+  padding: 12px;
+  text-align: center;
+  font-size: 11px;
+  color: #888;
+}
+.history-item.current {
+  background: #3a3a3e;
+}
+.history-item.current .history-time {
+  color: #00ddff;
+}
+</style>
+</head>
+<body>
+<div id="wrapper">
+  <div id="time">00:00</div>
+  <div id="controls">
+    <button id="startBtn" title="Start Timer">
+      <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button id="stopBtn" title="Pause Timer">
+      <svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+    </button>
+    <button id="resetBtn" title="Reset Timer">
+      <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+    </button>
+  </div>
+  <div id="controls2">
+    <button id="pomodoroBtn" title="Start Pomodoro">
+      <svg viewBox="0 0 24 24"><path d="M13 2L4 14h7v8l9-12h-7z"/></svg>
+    </button>
+    <button id="breakBtn" title="Start Break">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M6.34 6.34L4.93 4.93M19.07 4.93l-1.41 1.41M6.34 17.66l-1.41 1.41M19.07 19.07l-1.41-1.41" stroke="#fbfbfe" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</div>
+
+<div id="dropdowns">
+  <div class="dropdown" id="historySection">
+    <div class="dropdown-header" id="historyHeader">
+      <span>History</span>
+      <span class="dropdown-toggle">&#9660;</span>
+    </div>
+    <div class="dropdown-content" id="historyList"></div>
+  </div>
+  <div class="dropdown" id="settingsSection">
+    <div class="dropdown-header" id="settingsHeader">
+      <span>Settings</span>
+      <span class="dropdown-toggle">&#9660;</span>
+    </div>
+    <div class="dropdown-content" id="settingsContent">
+      <div class="setting-row">
+        <label for="pomodoroTime">Focus (min):</label>
+        <input type="number" id="pomodoroTime" min="1" max="120" value="25">
+      </div>
+      <div class="setting-row">
+        <label for="breakTime">Break (min):</label>
+        <input type="number" id="breakTime" min="1" max="60" value="5">
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script src="stopwatch.js"></script>
+</body>
+</html>
