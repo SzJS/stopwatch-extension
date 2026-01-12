@@ -3,6 +3,14 @@
   "name": "Sidebar Stopwatch",
   "version": "1.0",
   "description": "A simple stopwatch in the Firefox sidebar",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "sidebar-stopwatch@jazonszabo.com",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
   "permissions": ["storage", "notifications"],
   "sidebar_action": {
     "default_title": "Stopwatch",

@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git add:*)",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nMake pomodoro/break buttons toggle modes instead of starting timer\n\n- Pomodoro and break buttons now toggle mode on/off with visual highlight\n- Notifications handled by background script for reliability when sidebar closed\n- Start button title changes between \"Start Timer\" and \"Resume Timer\"\n- History shows \"Paused\" instead of \"In progress\" when timer is stopped\n- Fixed notification state sync between sidebar and background script\n- Reset notification flag when time is edited below threshold\n\nCo-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>\nEOF\n\\)\")"
+    ]
+  }
+}

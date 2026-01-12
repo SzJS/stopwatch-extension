@@ -9,6 +9,13 @@ let breakMinutes = 5;
 let history = [];
 let sessionStartTime = null;
 
+// Keep notified state in sync with background script
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.notified) {
+    notified = changes.notified.newValue;
+  }
+});
+
 // Load saved state on startup
 browser.storage.local.get(['elapsed', 'running', 'startTime', 'mode', 'notified', 'pomodoroMinutes', 'breakMinutes', 'history', 'sessionStartTime']).then(result => {
   if (result.elapsed) {
@@ -41,6 +48,8 @@ browser.storage.local.get(['elapsed', 'running', 'startTime', 'mode', 'notified'
   }
   updateDisplay();
   renderHistory();
+  updateModeButtons();
+  updateStartButtonTitle();
 });
 
 function updateDisplay() {
@@ -87,10 +96,11 @@ function renderHistory() {
     const mins = Math.floor(currentTime / 60000);
     const secs = Math.floor((currentTime % 60000) / 1000);
     const durationStr = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+    const statusText = running ? 'In progress' : 'Paused';
     html += `
       <div class="history-item current">
         <div><span class="history-mode">${mode}</span> - <span class="history-duration">${durationStr}</span> (current)</div>
-        <div class="history-time">In progress</div>
+        <div class="history-time">${statusText}</div>
       </div>
     `;
   }
@@ -121,22 +131,16 @@ function renderHistory() {
   listEl.innerHTML = html;
 }
 
-function sendNotification(title, message) {
-  browser.notifications.create({
-    type: 'basic',
-    iconUrl: 'icon.svg',
-    title: title,
-    message: message
-  });
-}
 
 document.getElementById('startBtn').addEventListener('click', function() {
   clearInterval(timer);
   startTime = Date.now();
   running = true;
-  mode = 'normal';
-  notified = false;
-  sessionStartTime = Date.now();
+  // Reset notification state and session start time when starting fresh
+  if (elapsed === 0) {
+    notified = false;
+    sessionStartTime = Date.now();
+  }
   timer = setInterval(update, 100);
   saveState();
 });
@@ -154,6 +158,7 @@ document.getElementById('stopBtn').addEventListener('click', function() {
     }
   }
   running = false;
+  updateStartButtonTitle();
   saveState();
 });
 
@@ -165,30 +170,48 @@ document.getElementById('resetBtn').addEventListener('click', function() {
   notified = false;
   document.getElementById('time').textContent = "00:00";
   browser.sidebarAction.setTitle({ title: "00:00" });
+  updateModeButtons();
+  updateStartButtonTitle();
+  renderHistory();
   saveState();
 });
 
+function updateModeButtons() {
+  const pomodoroBtn = document.getElementById('pomodoroBtn');
+  const breakBtn = document.getElementById('breakBtn');
+
+  pomodoroBtn.classList.toggle('active', mode === 'pomodoro');
+  breakBtn.classList.toggle('active', mode === 'break');
+}
+
+function updateStartButtonTitle() {
+  const startBtn = document.getElementById('startBtn');
+  startBtn.title = elapsed === 0 ? 'Start Timer' : 'Resume Timer';
+}
+
 document.getElementById('pomodoroBtn').addEventListener('click', function() {
-  clearInterval(timer);
-  elapsed = 0;
-  startTime = Date.now();
-  running = true;
-  mode = 'pomodoro';
+  // Toggle pomodoro mode on/off
+  if (mode === 'pomodoro') {
+    mode = 'normal';
+  } else {
+    mode = 'pomodoro';
+  }
   notified = false;
-  sessionStartTime = Date.now();
-  timer = setInterval(update, 100);
+  updateModeButtons();
+  renderHistory();
   saveState();
 });
 
 document.getElementById('breakBtn').addEventListener('click', function() {
-  clearInterval(timer);
-  elapsed = 0;
-  startTime = Date.now();
-  running = true;
-  mode = 'break';
+  // Toggle break mode on/off
+  if (mode === 'break') {
+    mode = 'normal';
+  } else {
+    mode = 'break';
+  }
   notified = false;
-  sessionStartTime = Date.now();
-  timer = setInterval(update, 100);
+  updateModeButtons();
+  renderHistory();
   saveState();
 });
 
@@ -206,18 +229,7 @@ function update() {
     lastHistoryUpdate = Date.now();
   }
 
-  // Check for notifications
-  if (!notified) {
-    if (mode === 'pomodoro' && t >= pomodoroMinutes * 60 * 1000) {
-      sendNotification('Pomodoro Complete!', 'Time for a break!');
-      notified = true;
-      saveState();
-    } else if (mode === 'break' && t >= breakMinutes * 60 * 1000) {
-      sendNotification('Break Over!', 'Time to get back to work!');
-      notified = true;
-      saveState();
-    }
-  }
+  // Notifications are handled by background.js to work even when sidebar is closed
 }
 
 // Dropdown toggles - only one can be open at a time
@@ -318,21 +330,18 @@ function saveTimeEdit(value) {
   elapsed = (minutes * 60 + seconds) * 1000;
   const timeStr = String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
 
+  // Reset notification if time is now below threshold
+  const threshold = mode === 'pomodoro' ? pomodoroMinutes * 60 * 1000 :
+                    mode === 'break' ? breakMinutes * 60 * 1000 : Infinity;
+  if (elapsed < threshold) {
+    notified = false;
+  }
+
   timeDiv.classList.remove('editing');
   timeDiv.textContent = timeStr;
   browser.sidebarAction.setTitle({ title: timeStr });
 
-  // Check if edited time exceeds threshold and fire notification
-  if (!notified) {
-    if (mode === 'pomodoro' && elapsed >= pomodoroMinutes * 60 * 1000) {
-      sendNotification('Pomodoro Complete!', 'Time for a break!');
-      notified = true;
-    } else if (mode === 'break' && elapsed >= breakMinutes * 60 * 1000) {
-      sendNotification('Break Over!', 'Time to get back to work!');
-      notified = true;
-    }
-  }
-
+  updateStartButtonTitle();
   saveState();
 }
 

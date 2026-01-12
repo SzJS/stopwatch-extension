@@ -113,6 +113,18 @@ button:hover {
 #breakBtn:hover {
   background: #3a3a3e;
 }
+#pomodoroBtn.active, #breakBtn.active {
+  background: #fbfbfe;
+}
+#pomodoroBtn.active svg, #breakBtn.active svg {
+  fill: #1c1b22;
+}
+#pomodoroBtn.active svg path[stroke], #breakBtn.active svg path[stroke] {
+  stroke: #1c1b22;
+}
+#pomodoroBtn.active:hover, #breakBtn.active:hover {
+  background: #e0e0e0;
+}
 #dropdowns {
   position: absolute;
   bottom: 20px;
@@ -231,10 +243,10 @@ button:hover {
     </button>
   </div>
   <div id="controls2">
-    <button id="pomodoroBtn" title="Start Pomodoro">
+    <button id="pomodoroBtn" title="Toggle Pomodoro Mode">
       <svg viewBox="0 0 24 24"><path d="M13 2L4 14h7v8l9-12h-7z"/></svg>
     </button>
-    <button id="breakBtn" title="Start Break">
+    <button id="breakBtn" title="Toggle Break Mode">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M6.34 6.34L4.93 4.93M19.07 4.93l-1.41 1.41M6.34 17.66l-1.41 1.41M19.07 19.07l-1.41-1.41" stroke="#fbfbfe" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
   </div>
