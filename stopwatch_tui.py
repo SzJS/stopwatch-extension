@@ -20,11 +20,10 @@ BREAK_MIN_DEFAULT = 5
 POMODORO_MIN_RANGE = (1, 120)
 BREAK_MIN_RANGE = (1, 60)
 
-MODE_NORMAL = "normal"
+MODE_NORMAL = "normal"  # legacy, kept for state migration only
 MODE_POMODORO = "pomodoro"
 MODE_BREAK = "break"
 
-ICON_NORMAL = "\u23f1"    # ⏱
 ICON_POMODORO = "\u26a1"  # ⚡
 ICON_BREAK = "\u2600"     # ☀
 
@@ -53,15 +52,15 @@ class State:
         self.elapsed = 0          # ms accumulated while paused
         self.running = False
         self.start_time = 0       # ms epoch when last started
-        self.mode = MODE_NORMAL
+        self.mode = MODE_POMODORO
         self.notified = False
         self.pomodoro_minutes = POMODORO_MIN_DEFAULT
         self.break_minutes = BREAK_MIN_DEFAULT
         self.history = []         # list of dicts, max 3
-        self.session_start_time = None
 
         # UI-only (not persisted)
         self.editing = False
+        self.edit_fresh = False
         self.edit_buffer = ""
         self.settings_field = None  # None | "pomodoro" | "break"
         self.settings_input = ""   # numeric input buffer for settings
@@ -85,7 +84,7 @@ def _config_path():
 
 _PERSIST_KEYS = [
     "elapsed", "running", "start_time", "mode", "notified",
-    "pomodoro_minutes", "break_minutes", "history", "session_start_time",
+    "pomodoro_minutes", "break_minutes", "history",
 ]
 
 
@@ -101,6 +100,10 @@ def load_state():
     for key in _PERSIST_KEYS:
         if key in data:
             setattr(st, key, data[key])
+
+    # Upgrade legacy normal mode to pomodoro
+    if st.mode == MODE_NORMAL:
+        st.mode = MODE_POMODORO
 
     # Resume running timer using wall-clock delta
     if st.running and st.start_time:
@@ -150,9 +153,8 @@ def format_timestamp(epoch_ms):
 def _threshold_ms(st):
     if st.mode == MODE_POMODORO:
         return st.pomodoro_minutes * 60 * 1000
-    if st.mode == MODE_BREAK:
-        return st.break_minutes * 60 * 1000
-    return None
+    # MODE_BREAK or any unexpected value
+    return st.break_minutes * 60 * 1000
 
 # ---------------------------------------------------------------------------
 # Notifications
@@ -173,8 +175,6 @@ def check_and_notify(st):
     if not st.running or st.notified:
         return
     threshold = _threshold_ms(st)
-    if threshold is None:
-        return
     if current_elapsed_ms(st) >= threshold:
         st.notified = True
         if st.mode == MODE_POMODORO:
@@ -192,10 +192,7 @@ def add_to_history(st):
     if elapsed <= 0:
         return
     threshold = _threshold_ms(st)
-    if threshold is not None:
-        completed = elapsed >= threshold and st.notified
-    else:
-        completed = True  # normal mode always "completed"
+    completed = elapsed >= threshold and st.notified
     entry = {
         "mode": st.mode,
         "duration": elapsed,
@@ -214,35 +211,36 @@ def toggle_start_pause(st):
         # Pause
         st.elapsed += int(time.time() * 1000) - st.start_time
         st.running = False
-        if st.elapsed > 0:
-            add_to_history(st)
     else:
         # Start
         st.start_time = int(time.time() * 1000)
         st.running = True
         if st.elapsed == 0:
             st.notified = False
-            st.session_start_time = int(time.time() * 1000)
     save_state(st)
 
 
 def reset_timer(st):
+    add_to_history(st)
     st.elapsed = 0
     st.running = False
-    st.mode = MODE_NORMAL
+    st.mode = MODE_POMODORO
     st.notified = False
-    st.session_start_time = None
     save_state(st)
 
 
 def toggle_pomodoro(st):
-    st.mode = MODE_NORMAL if st.mode == MODE_POMODORO else MODE_POMODORO
+    if st.mode == MODE_POMODORO:
+        return
+    st.mode = MODE_POMODORO
     st.notified = False
     save_state(st)
 
 
 def toggle_break(st):
-    st.mode = MODE_NORMAL if st.mode == MODE_BREAK else MODE_BREAK
+    if st.mode == MODE_BREAK:
+        return
+    st.mode = MODE_BREAK
     st.notified = False
     save_state(st)
 
@@ -293,8 +291,7 @@ def save_time_edit(st):
     seconds = min(seconds, 59)
     st.elapsed = (minutes * 60 + seconds) * 1000
 
-    threshold = _threshold_ms(st)
-    if threshold is not None and st.elapsed < threshold:
+    if st.elapsed < _threshold_ms(st):
         st.notified = False
 
     st.editing = False
@@ -359,17 +356,13 @@ def handle_settings_digit(st, digit):
 def _mode_icon(mode):
     if mode == MODE_POMODORO:
         return ICON_POMODORO
-    if mode == MODE_BREAK:
-        return ICON_BREAK
-    return ICON_NORMAL
+    return ICON_BREAK
 
 
 def _mode_label(mode):
     if mode == MODE_POMODORO:
         return "Pomodoro"
-    if mode == MODE_BREAK:
-        return "Break"
-    return "Normal"
+    return "Break"
 
 
 def _display_width(s):
@@ -396,10 +389,7 @@ def _center_x(w, text):
 
 def _threshold_reached(st):
     """True if current elapsed has met or exceeded the mode threshold."""
-    threshold = _threshold_ms(st)
-    if threshold is None:
-        return False
-    return current_elapsed_ms(st) >= threshold
+    return current_elapsed_ms(st) >= _threshold_ms(st)
 
 
 def _draw_big_time(scr, row, w, time_str, attr):
@@ -416,7 +406,7 @@ def _draw_big_time(scr, row, w, time_str, attr):
             for i in range(BIG_FONT_HEIGHT):
                 rows[i] += glyph[i]
     for i, line in enumerate(rows):
-        x = max(0, w // 2 - len(line) // 2)
+        x = max(0, w // 2 - _display_width(line) // 2)
         _safe_addstr(scr, row + i, x, line, attr)
     return row + BIG_FONT_HEIGHT
 
@@ -464,13 +454,12 @@ def draw_screen(scr, st, colors):
     row = _draw_big_time(scr, row, w, time_str, time_attr)
 
     # -- Mode indicator --
-    if st.mode != MODE_NORMAL:
-        icon = _mode_icon(st.mode)
-        label = _mode_label(st.mode)
-        mode_str = f"{icon} {label}"
-        mode_color = colors["pomodoro"] if st.mode == MODE_POMODORO else colors["break"]
-        _safe_addstr(scr, row, _center_x(w, mode_str), mode_str,
-                     mode_color | curses.A_BOLD)
+    icon = _mode_icon(st.mode)
+    label = _mode_label(st.mode)
+    mode_str = f"{icon} {label}"
+    mode_color = colors["pomodoro"] if st.mode == MODE_POMODORO else colors["break"]
+    _safe_addstr(scr, row, _center_x(w, mode_str), mode_str,
+                 mode_color | curses.A_BOLD)
     row += 1
 
     # -- Help line --
@@ -492,8 +481,7 @@ def draw_screen(scr, st, colors):
             dur = format_time_ms(elapsed)
             status = "In progress" if st.running else "Paused"
             line = f"> {icon} {label} - {dur} ({status})"
-            color = colors["pomodoro"] if st.mode == MODE_POMODORO else (
-                colors["break"] if st.mode == MODE_BREAK else colors["dim"])
+            color = colors["pomodoro"] if st.mode == MODE_POMODORO else colors["break"]
             _safe_addstr(scr, row, _center_x(w, line), line, color)
             row += 1
 
