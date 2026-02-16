@@ -49,7 +49,7 @@ browser.storage.local.get(['elapsed', 'running', 'startTime', 'mode', 'notified'
   updateDisplay();
   renderHistory();
   updateModeButtons();
-  updateStartButtonTitle();
+  updateStartButton();
 });
 
 function updateDisplay() {
@@ -133,21 +133,9 @@ function renderHistory() {
 
 
 document.getElementById('startBtn').addEventListener('click', function() {
-  clearInterval(timer);
-  startTime = Date.now();
-  running = true;
-  // Reset notification state and session start time when starting fresh
-  if (elapsed === 0) {
-    notified = false;
-    sessionStartTime = Date.now();
-  }
-  timer = setInterval(update, 100);
-  saveState();
-});
-
-document.getElementById('stopBtn').addEventListener('click', function() {
-  clearInterval(timer);
   if (running) {
+    // Pause the timer
+    clearInterval(timer);
     elapsed += Date.now() - startTime;
     // Save to history when stopping
     if (elapsed > 0) {
@@ -156,9 +144,20 @@ document.getElementById('stopBtn').addEventListener('click', function() {
                         mode === 'normal';
       addToHistory(mode, elapsed, completed && notified || mode === 'normal');
     }
+    running = false;
+  } else {
+    // Start the timer
+    clearInterval(timer);
+    startTime = Date.now();
+    running = true;
+    // Reset notification state and session start time when starting fresh
+    if (elapsed === 0) {
+      notified = false;
+      sessionStartTime = Date.now();
+    }
+    timer = setInterval(update, 100);
   }
-  running = false;
-  updateStartButtonTitle();
+  updateStartButton();
   saveState();
 });
 
@@ -171,7 +170,7 @@ document.getElementById('resetBtn').addEventListener('click', function() {
   document.getElementById('time').textContent = "00:00";
   browser.sidebarAction.setTitle({ title: "00:00" });
   updateModeButtons();
-  updateStartButtonTitle();
+  updateStartButton();
   renderHistory();
   saveState();
 });
@@ -184,9 +183,20 @@ function updateModeButtons() {
   breakBtn.classList.toggle('active', mode === 'break');
 }
 
-function updateStartButtonTitle() {
+function updateStartButton() {
   const startBtn = document.getElementById('startBtn');
-  startBtn.title = elapsed === 0 ? 'Start Timer' : 'Resume Timer';
+  const playIcon = startBtn.querySelector('.play-icon');
+  const pauseIcon = startBtn.querySelector('.pause-icon');
+
+  if (running) {
+    playIcon.classList.add('hidden');
+    pauseIcon.classList.remove('hidden');
+    startBtn.title = 'Pause Timer';
+  } else {
+    playIcon.classList.remove('hidden');
+    pauseIcon.classList.add('hidden');
+    startBtn.title = elapsed === 0 ? 'Start Timer' : 'Resume Timer';
+  }
 }
 
 document.getElementById('pomodoroBtn').addEventListener('click', function() {
@@ -341,7 +351,7 @@ function saveTimeEdit(value) {
   timeDiv.textContent = timeStr;
   browser.sidebarAction.setTitle({ title: timeStr });
 
-  updateStartButtonTitle();
+  updateStartButton();
   saveState();
 }
 
